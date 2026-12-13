@@ -51,9 +51,12 @@ export function errorHandler(
     statusCode = 400;
     code = "DATABASE_VALIDATION_ERROR";
     message = "Database validation failed.";
-    details = Object.values(err.errors).map((item) => ({
+    const validationItems = Object.values(err.errors) as Array<
+      mongoose.Error.ValidatorError | mongoose.Error.CastError
+    >;
+    details = validationItems.map((item) => ({
       path: item.path,
-      message: item.message,
+      message: item instanceof Error ? item.message : String(item),
     }));
   } else if (err instanceof mongoose.Error.CastError) {
     statusCode = 400;

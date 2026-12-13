@@ -19,10 +19,11 @@ async function startServer(): Promise<void> {
       process.exit(0);
     });
 
-    setTimeout(() => {
+    const forceShutdownTimer: NodeJS.Timeout = setTimeout(() => {
       console.error("[server] Forced shutdown after timeout.");
       process.exit(1);
-    }, 10000).unref();
+    }, 10000);
+    forceShutdownTimer.unref();
   };
 
   process.on("SIGINT", () => void shutdown("SIGINT"));

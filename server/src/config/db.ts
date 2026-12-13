@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose, { type ConnectOptions } from "mongoose";
 import { env } from "./env.js";
 
 const READY_STATE_LABELS: Record<number, string> = {
@@ -21,8 +21,9 @@ function bindConnectionListeners(): void {
     }
   });
 
-  mongoose.connection.on("error", (err) => {
-    console.error("[db] MongoDB connection error:", err.message);
+  mongoose.connection.on("error", (err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[db] MongoDB connection error:", message);
   });
 
   mongoose.connection.on("disconnected", () => {
@@ -56,15 +57,17 @@ export async function connectToDatabase(): Promise<typeof mongoose | null> {
 
   bindConnectionListeners();
 
+  const connectOptions: ConnectOptions = {
+    maxPoolSize: 10,
+    minPoolSize: 2,
+    serverSelectionTimeoutMS: 5000,
+    socketTimeoutMS: 45000,
+    family: 4,
+  };
+
   connectionPromise = mongoose
-    .connect(env.mongoUri, {
-      maxPoolSize: 10,
-      minPoolSize: 2,
-      serverSelectionTimeoutMS: 5000,
-      socketTimeoutMS: 45000,
-      family: 4,
-    })
-    .catch((err) => {
+    .connect(env.mongoUri, connectOptions)
+    .catch((err: unknown) => {
       connectionPromise = null;
       throw err;
     });

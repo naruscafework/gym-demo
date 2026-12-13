@@ -4,8 +4,10 @@ import helmet from "helmet";
 import { env } from "../config/env.js";
 import { AppError } from "./errorHandler.js";
 
+type CorsOriginCallback = (err: Error | null, allow?: boolean) => void;
+
 const corsOptions: CorsOptions = {
-  origin(requestOrigin, callback) {
+  origin(requestOrigin: string | undefined, callback: CorsOriginCallback): void {
     // Allow non-browser/server-to-server health checks with no Origin header.
     if (!requestOrigin) {
       callback(null, true);

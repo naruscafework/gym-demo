@@ -26,13 +26,17 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["tiny", "dev", "combined"]).optional(),
 });
 
-const parsed = envSchema.safeParse(process.env);
-if (!parsed.success) {
-  console.error("Invalid backend environment configuration:", parsed.error.issues);
-  process.exit(1);
+function parseEnvironment(): z.infer<typeof envSchema> {
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    console.error("Invalid backend environment configuration:", parsed.error.issues);
+    process.exit(1);
+    throw new Error("Invalid backend environment configuration.");
+  }
+  return parsed.data;
 }
 
-const data = parsed.data;
+const data = parseEnvironment();
 
 if (data.NODE_ENV === "production") {
   const missing: string[] = [];
@@ -46,10 +50,10 @@ if (data.NODE_ENV === "production") {
   if (!data.CORS_ORIGIN) missing.push("CORS_ORIGIN");
 
   if (missing.length > 0) {
-    console.error(
-      `Missing or weak production environment variable(s): ${missing.join(", ")}`,
-    );
+    const message = `Missing or weak production environment variable(s): ${missing.join(", ")}`;
+    console.error(message);
     process.exit(1);
+    throw new Error(message);
   }
 }
 
