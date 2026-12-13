@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Production builds & caches
+client/dist/
+client/.vite/
+server/dist/
+*.tsbuildinfo
+.eslintcache
+coverage/
+
+# Environment variables (never commit secrets)
+.env
+.env.*
+!.env.example
+client/.env
+client/.env.*
+!client/.env.example
+server/.env
+server/.env.*
+!server/.env.example
+
+# Isolated Stage 0 reference repository & local tool artifacts
+tools/
+.agents/
+.taste-skill/
+
+# Logs & OS artifacts
+logs/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
