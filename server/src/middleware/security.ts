@@ -39,10 +39,37 @@ export const apiRateLimiter = rateLimit({
   limit: env.rateLimitMax,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  skip: (req) => req.path === "/health",
+  skip: (req) => req.path === "/health" || env.isTest,
   message: {
     status: "error",
     code: "RATE_LIMITED",
     message: "Too many requests. Please try again later.",
+  },
+});
+
+export const authRateLimiter = rateLimit({
+  windowMs: env.rateLimitWindowMs,
+  limit: env.authRateLimitMax,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: {
+    status: "error",
+    code: "AUTH_RATE_LIMITED",
+    message: "Too many authentication requests. Please try again later.",
+  },
+});
+
+export const loginRateLimiter = rateLimit({
+  windowMs: env.rateLimitWindowMs,
+  limit: env.loginRateLimitMax,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  skip: () => env.isTest,
+  message: {
+    status: "error",
+    code: "LOGIN_RATE_LIMITED",
+    message: "Too many failed login attempts. Please wait and try again.",
   },
 });

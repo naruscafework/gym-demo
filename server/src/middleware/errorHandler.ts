@@ -2,6 +2,20 @@ import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
 
+interface MongoDuplicateKeyError {
+  code: number;
+  keyPattern?: Record<string, unknown>;
+}
+
+function isMongoDuplicateKeyError(err: unknown): err is MongoDuplicateKeyError {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: unknown }).code === 11000
+  );
+}
+
 export class AppError extends Error {
   readonly statusCode: number;
   readonly code: string;
@@ -62,6 +76,19 @@ export function errorHandler(
     statusCode = 400;
     code = "INVALID_IDENTIFIER";
     message = `Invalid value for ${err.path}.`;
+  } else if (isMongoDuplicateKeyError(err)) {
+    statusCode = 409;
+    code = "DUPLICATE_RECORD";
+    const duplicateFields = err.keyPattern ? Object.keys(err.keyPattern) : [];
+    message = duplicateFields.includes("role")
+      ? "Initial owner account already exists."
+      : "A record with that unique value already exists.";
+    if (duplicateFields.length > 0 && !duplicateFields.includes("role")) {
+      details = duplicateFields.map((field) => ({
+        field,
+        message: `${field} is already in use.`,
+      }));
+    }
   } else if (err instanceof Error) {
     if (!env.isProd) {
       message = err.message;

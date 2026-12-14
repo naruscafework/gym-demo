@@ -6,11 +6,24 @@ import { z } from "zod";
 const cwdEnvPath = path.resolve(process.cwd(), ".env");
 const rootEnvPath = path.resolve(process.cwd(), "../.env");
 
-if (fs.existsSync(cwdEnvPath)) {
-  dotenv.config({ path: cwdEnvPath });
-} else if (fs.existsSync(rootEnvPath)) {
-  dotenv.config({ path: rootEnvPath });
+const isTestContext =
+  process.env.NODE_ENV === "test" ||
+  Boolean(process.env.NODE_TEST_CONTEXT) ||
+  process.argv.some((arg) => arg.endsWith(".test.ts"));
+
+if (isTestContext && !process.env.NODE_ENV) {
+  process.env.NODE_ENV = "test";
 }
+
+if (!isTestContext) {
+  if (fs.existsSync(cwdEnvPath)) {
+    dotenv.config({ path: cwdEnvPath });
+  } else if (fs.existsSync(rootEnvPath)) {
+    dotenv.config({ path: rootEnvPath });
+  }
+}
+
+const expiryPattern = /^\d+[smhd]$/;
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -18,11 +31,18 @@ const envSchema = z.object({
   MONGODB_URI: z.string().trim().optional(),
   JWT_ACCESS_SECRET: z.string().trim().optional(),
   JWT_REFRESH_SECRET: z.string().trim().optional(),
-  JWT_ACCESS_EXPIRES_IN: z.string().trim().default("15m"),
-  JWT_REFRESH_EXPIRES_IN: z.string().trim().default("7d"),
+  ACCESS_TOKEN_EXPIRY: z.string().trim().regex(expiryPattern).optional(),
+  REFRESH_TOKEN_EXPIRY: z.string().trim().regex(expiryPattern).optional(),
+  // Legacy Stage 1 names preserved as fallbacks for seamless Render compatibility.
+  JWT_ACCESS_EXPIRES_IN: z.string().trim().regex(expiryPattern).default("15m"),
+  JWT_REFRESH_EXPIRES_IN: z.string().trim().regex(expiryPattern).default("7d"),
+  OWNER_SETUP_SECRET: z.string().trim().optional(),
+  COOKIE_DOMAIN: z.string().trim().optional(),
   CORS_ORIGIN: z.string().trim().default("http://localhost:5173"),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   LOG_LEVEL: z.enum(["tiny", "dev", "combined"]).optional(),
 });
 
@@ -69,10 +89,14 @@ export const env = {
   mongoUri: data.MONGODB_URI || "",
   jwtAccessSecret: data.JWT_ACCESS_SECRET || "",
   jwtRefreshSecret: data.JWT_REFRESH_SECRET || "",
-  jwtAccessExpiresIn: data.JWT_ACCESS_EXPIRES_IN,
-  jwtRefreshExpiresIn: data.JWT_REFRESH_EXPIRES_IN,
+  accessTokenExpiry: data.ACCESS_TOKEN_EXPIRY ?? data.JWT_ACCESS_EXPIRES_IN,
+  refreshTokenExpiry: data.REFRESH_TOKEN_EXPIRY ?? data.JWT_REFRESH_EXPIRES_IN,
+  ownerSetupSecret: data.OWNER_SETUP_SECRET || "",
+  cookieDomain: data.COOKIE_DOMAIN || "",
   corsOrigins,
   rateLimitWindowMs: data.RATE_LIMIT_WINDOW_MS,
   rateLimitMax: data.RATE_LIMIT_MAX,
+  authRateLimitMax: data.AUTH_RATE_LIMIT_MAX,
+  loginRateLimitMax: data.LOGIN_RATE_LIMIT_MAX,
   logFormat: data.LOG_LEVEL ?? (data.NODE_ENV === "production" ? "combined" : "dev"),
 } as const;
