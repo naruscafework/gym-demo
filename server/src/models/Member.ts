@@ -5,9 +5,20 @@ export const MEMBER_STATUSES = [
   "PENDING",
   "ACTIVE",
   "EXPIRED",
+  "INACTIVE",
+  "SUSPENDED",
   "FROZEN",
   "CANCELLED",
 ] as const;
+
+const emergencyContactSchema = new Schema(
+  {
+    name: { type: String, trim: true, maxlength: 120, default: undefined },
+    phone: { type: String, trim: true, maxlength: 24, default: undefined },
+    relation: { type: String, trim: true, maxlength: 60, default: undefined },
+  },
+  { _id: false },
+);
 
 const memberSchema = new Schema(
   {
@@ -43,6 +54,12 @@ const memberSchema = new Schema(
       maxlength: 254,
       default: undefined,
     },
+    age: {
+      type: Number,
+      min: 10,
+      max: 120,
+      default: undefined,
+    },
     gender: {
       type: String,
       enum: GENDERS,
@@ -56,6 +73,10 @@ const memberSchema = new Schema(
       type: String,
       trim: true,
       maxlength: 300,
+      default: undefined,
+    },
+    emergencyContact: {
+      type: emergencyContactSchema,
       default: undefined,
     },
     profileImage: {
@@ -74,6 +95,30 @@ const memberSchema = new Schema(
       enum: MEMBER_STATUSES,
       required: true,
       default: "PENDING",
+    },
+    isArchived: {
+      type: Boolean,
+      required: true,
+      default: false,
+    },
+    archivedAt: {
+      type: Date,
+      default: undefined,
+    },
+    suspendedReason: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: undefined,
+    },
+    suspendedAt: {
+      type: Date,
+      default: undefined,
+    },
+    createdBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: undefined,
     },
     // Private operational notes visible to OWNER and STAFF only.
     notes: {
@@ -108,7 +153,11 @@ memberSchema.index(
     name: "unique_member_user",
   },
 );
-memberSchema.index({ membershipStatus: 1, joinedAt: -1 }, { name: "member_status_joined" });
+memberSchema.index(
+  { isArchived: 1, membershipStatus: 1, joinedAt: -1 },
+  { name: "member_archive_status_joined" },
+);
+memberSchema.index({ fullName: 1 }, { name: "member_fullname" });
 
 export type MemberDocument = InferSchemaType<typeof memberSchema> & {
   _id: mongoose.Types.ObjectId;

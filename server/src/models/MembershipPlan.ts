@@ -1,6 +1,15 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
 
 export const DURATION_UNITS = ["DAYS", "WEEKS", "MONTHS", "YEARS"] as const;
+export type DurationUnit = (typeof DURATION_UNITS)[number];
+
+export const PLAN_CATEGORIES = [
+  "MONTHLY",
+  "QUARTERLY",
+  "HALF_YEARLY",
+  "YEARLY",
+  "CUSTOM",
+] as const;
 
 const membershipPlanSchema = new Schema(
   {
@@ -10,6 +19,12 @@ const membershipPlanSchema = new Schema(
       trim: true,
       minlength: 2,
       maxlength: 100,
+    },
+    planType: {
+      type: String,
+      enum: PLAN_CATEGORIES,
+      required: true,
+      default: "MONTHLY",
     },
     duration: {
       type: Number,
@@ -27,6 +42,12 @@ const membershipPlanSchema = new Schema(
       required: true,
       min: 0,
     },
+    joiningFee: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
     description: {
       type: String,
       trim: true,
@@ -38,10 +59,16 @@ const membershipPlanSchema = new Schema(
       required: true,
       default: true,
     },
+    createdBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: undefined,
+    },
   },
   {
     timestamps: true,
     versionKey: false,
+    toJSON: { virtuals: true },
   },
 );
 

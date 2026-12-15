@@ -1,6 +1,11 @@
 import crypto from "node:crypto";
 import type { ClientSession } from "mongoose";
 import { env } from "../config/env.js";
+import {
+  STAFF_PERMISSIONS,
+  type StaffPermission,
+} from "../constants/permissions.js";
+import { resolveUserPermissions } from "../middleware/auth.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { Member, type MemberDocument } from "../models/Member.js";
 import { RefreshSession } from "../models/RefreshSession.js";
@@ -34,6 +39,7 @@ export interface SafeUserPayload {
   email?: string;
   phone: string;
   role: UserRole;
+  permissions: StaffPermission[];
   isActive: boolean;
   isVerified: boolean;
   lastLoginAt?: Date;
@@ -57,17 +63,25 @@ export interface SafeStaffSummary {
   name: string;
   phone: string;
   designation: string;
+  permissions: StaffPermission[];
   joiningDate: Date;
   isActive: boolean;
 }
 
-export function toSafeUser(user: UserDocument): SafeUserPayload {
+export function toSafeUser(
+  user: UserDocument,
+  permissions?: StaffPermission[],
+): SafeUserPayload {
+  const resolvedPermissions =
+    permissions ?? (user.role === "OWNER" ? [...STAFF_PERMISSIONS] : []);
+
   return {
     id: user._id.toString(),
     name: user.name,
     ...(user.email ? { email: user.email } : {}),
     phone: user.phone,
     role: user.role,
+    permissions: resolvedPermissions,
     isActive: user.isActive,
     isVerified: user.isVerified,
     ...(user.lastLoginAt ? { lastLoginAt: user.lastLoginAt } : {}),
@@ -95,6 +109,7 @@ export function toSafeStaff(staff: StaffDocument): SafeStaffSummary {
     name: staff.name,
     phone: staff.phone,
     designation: staff.designation,
+    permissions: (staff.permissions as StaffPermission[]) ?? [],
     joiningDate: staff.joiningDate,
     isActive: staff.isActive,
   };
@@ -297,6 +312,22 @@ export async function authenticateUser(
     throw new AppError("Invalid credentials.", 401, "INVALID_CREDENTIALS");
   }
 
+  let resolvedPermissions: StaffPermission[] = [];
+  try {
+    const resolved = await resolveUserPermissions(user);
+    resolvedPermissions = resolved.permissions;
+  } catch {
+    await recordAuditLog({
+      userId: user._id,
+      action: "LOGIN_FAILED",
+      entityType: "User",
+      entityId: user._id.toString(),
+      metadata: { reason: "staff_inactive" },
+      ipAddress: meta.ipAddress,
+    });
+    throw new AppError("Invalid credentials.", 401, "INVALID_CREDENTIALS");
+  }
+
   const result = await withOptionalTransaction(async (session) => {
     user.lastLoginAt = new Date();
     await user.save(session ? { session } : undefined);
@@ -327,7 +358,7 @@ export async function authenticateUser(
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       refreshExpiresInMs: tokens.refreshExpiresInMs,
-      user: toSafeUser(user),
+      user: toSafeUser(user, resolvedPermissions),
       ...(memberSummary ? { member: memberSummary } : {}),
     };
   });
@@ -499,6 +530,8 @@ export async function rotateRefreshSession(
     throw new AppError("User session is no longer valid.", 401, "SESSION_INVALID");
   }
 
+  const { permissions: resolvedPermissions } = await resolveUserPermissions(user);
+
   return withOptionalTransaction(async (session) => {
     const newTokens = await issueSessionTokens(
       user,
@@ -538,7 +571,7 @@ export async function rotateRefreshSession(
       accessToken: newTokens.accessToken,
       refreshToken: newTokens.refreshToken,
       refreshExpiresInMs: newTokens.refreshExpiresInMs,
-      user: toSafeUser(user),
+      user: toSafeUser(user, resolvedPermissions),
     };
   });
 }
@@ -603,6 +636,7 @@ export async function getCurrentUserProfile(user: UserDocument): Promise<{
   profile: SafeMemberSummary | SafeStaffSummary | null;
 }> {
   let profile: SafeMemberSummary | SafeStaffSummary | null = null;
+  let permissions: StaffPermission[] = user.role === "OWNER" ? [...STAFF_PERMISSIONS] : [];
 
   if (user.role === "MEMBER") {
     const member = await Member.findOne({ user: user._id });
@@ -613,11 +647,12 @@ export async function getCurrentUserProfile(user: UserDocument): Promise<{
     const staff = await Staff.findOne({ user: user._id });
     if (staff) {
       profile = toSafeStaff(staff);
+      permissions = (staff.permissions as StaffPermission[]) ?? [];
     }
   }
 
   return {
-    user: toSafeUser(user),
+    user: toSafeUser(user, permissions),
     profile,
   };
 }

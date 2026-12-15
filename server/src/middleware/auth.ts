@@ -1,11 +1,18 @@
 import type { NextFunction, Request, Response } from "express";
+import {
+  STAFF_PERMISSIONS,
+  type StaffPermission,
+} from "../constants/permissions.js";
+import { Staff } from "../models/Staff.js";
 import { User, type UserDocument, type UserRole } from "../models/User.js";
-import { AppError } from "./errorHandler.js";
 import { verifyAccessToken } from "../utils/tokens.js";
+import { AppError } from "./errorHandler.js";
 
 export interface AuthenticatedContext {
   userId: string;
   role: UserRole;
+  permissions: StaffPermission[];
+  staffId?: string;
   tokenVersion: number;
   user: UserDocument;
 }
@@ -16,6 +23,27 @@ declare global {
       auth?: AuthenticatedContext;
     }
   }
+}
+
+export async function resolveUserPermissions(
+  user: UserDocument,
+): Promise<{ permissions: StaffPermission[]; staffId?: string }> {
+  if (user.role === "OWNER") {
+    return { permissions: [...STAFF_PERMISSIONS] };
+  }
+
+  if (user.role === "STAFF") {
+    const staff = await Staff.findOne({ user: user._id });
+    if (staff && !staff.isActive) {
+      throw new AppError("Staff account is inactive.", 403, "STAFF_INACTIVE");
+    }
+    return {
+      permissions: (staff?.permissions ?? []) as StaffPermission[],
+      ...(staff ? { staffId: staff._id.toString() } : {}),
+    };
+  }
+
+  return { permissions: [] };
 }
 
 export async function authenticate(
@@ -44,16 +72,24 @@ export async function authenticate(
       return;
     }
 
-    // Always resolve role from verified server-side user document, never from client input.
+    const { permissions, staffId } = await resolveUserPermissions(user);
+
+    // Always resolve role and permissions from verified server-side DB records.
     req.auth = {
       userId: user._id.toString(),
       role: user.role,
+      permissions,
+      ...(staffId ? { staffId } : {}),
       tokenVersion: user.tokenVersion,
       user,
     };
 
     next();
-  } catch {
+  } catch (err: unknown) {
+    if (err instanceof AppError) {
+      next(err);
+      return;
+    }
     next(new AppError("Invalid or expired access token.", 401, "INVALID_TOKEN"));
   }
 }
@@ -71,5 +107,70 @@ export function authorize(...allowedRoles: UserRole[]) {
     }
 
     next();
+  };
+}
+
+export function requirePermission(...requiredPermissions: StaffPermission[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.auth) {
+      next(new AppError("Authentication required.", 401, "UNAUTHORIZED"));
+      return;
+    }
+
+    if (req.auth.role === "OWNER") {
+      next();
+      return;
+    }
+
+    if (req.auth.role !== "STAFF") {
+      next(new AppError("Staff or Owner access required.", 403, "FORBIDDEN"));
+      return;
+    }
+
+    const hasAll = requiredPermissions.every((perm) =>
+      req.auth!.permissions.includes(perm),
+    );
+    if (!hasAll) {
+      next(
+        new AppError(
+          "You lack the required permission for this action.",
+          403,
+          "FORBIDDEN",
+        ),
+      );
+      return;
+    }
+
+    next();
+  };
+}
+
+export function requireAnyPermission(...acceptedPermissions: StaffPermission[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.auth) {
+      next(new AppError("Authentication required.", 401, "UNAUTHORIZED"));
+      return;
+    }
+
+    if (req.auth.role === "OWNER") {
+      next();
+      return;
+    }
+
+    if (
+      req.auth.role === "STAFF" &&
+      acceptedPermissions.some((perm) => req.auth!.permissions.includes(perm))
+    ) {
+      next();
+      return;
+    }
+
+    next(
+      new AppError(
+        "You lack the required permission for this resource.",
+        403,
+        "FORBIDDEN",
+      ),
+    );
   };
 }

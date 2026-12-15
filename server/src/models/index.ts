@@ -10,6 +10,8 @@ export { Staff, type StaffDocument } from "./Staff.js";
 export {
   MembershipPlan,
   DURATION_UNITS,
+  PLAN_CATEGORIES,
+  type DurationUnit,
   type MembershipPlanDocument,
 } from "./MembershipPlan.js";
 export {
@@ -21,6 +23,30 @@ export {
 export {
   Payment,
   PAYMENT_METHODS,
+  PAYMENT_RECORD_TYPES,
+  PAYMENT_RECORD_STATUSES,
   type PaymentDocument,
+  type PaymentMethod,
+  type PaymentRecordType,
 } from "./Payment.js";
+export {
+  Attendance,
+  ATTENDANCE_STATUSES,
+  ATTENDANCE_SOURCES,
+  type AttendanceDocument,
+} from "./Attendance.js";
+export { StaffAttendance, type StaffAttendanceDocument } from "./StaffAttendance.js";
+export {
+  Expense,
+  EXPENSE_CATEGORIES,
+  type ExpenseCategory,
+  type ExpenseDocument,
+} from "./Expense.js";
+export {
+  Notification,
+  NOTIFICATION_TYPES,
+  type NotificationDocument,
+  type NotificationType,
+} from "./Notification.js";
+export { GymSettings, type GymSettingsDocument } from "./GymSettings.js";
 export { AuditLog, type AuditLogDocument } from "./AuditLog.js";

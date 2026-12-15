@@ -8,6 +8,10 @@ if (import.meta.env.PROD && !rawApiBaseUrl) {
 
 export const clientEnv = {
   appName: import.meta.env.VITE_APP_NAME?.trim() || "Warrior Gym",
-  apiBaseUrl: (rawApiBaseUrl || "http://localhost:5000").replace(/\/+$/, ""),
+  apiBaseUrl: (
+    import.meta.env.DEV
+      ? rawApiBaseUrl || "http://localhost:5000"
+      : rawApiBaseUrl ?? ""
+  ).replace(/\/+$/, ""),
   isProd: import.meta.env.PROD,
 } as const;

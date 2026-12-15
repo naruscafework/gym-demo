@@ -1,4 +1,8 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
+import {
+  DEFAULT_STAFF_PERMISSIONS,
+  STAFF_PERMISSIONS,
+} from "../constants/permissions.js";
 
 const staffSchema = new Schema(
   {
@@ -27,12 +31,25 @@ const staffSchema = new Schema(
       trim: true,
       maxlength: 24,
     },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: 254,
+      default: undefined,
+    },
     designation: {
       type: String,
       required: true,
       trim: true,
       minlength: 2,
       maxlength: 80,
+    },
+    permissions: {
+      type: [String],
+      enum: STAFF_PERMISSIONS,
+      required: true,
+      default: () => [...DEFAULT_STAFF_PERMISSIONS],
     },
     joiningDate: {
       type: Date,
@@ -44,10 +61,25 @@ const staffSchema = new Schema(
       min: 0,
       default: undefined,
     },
+    notes: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: undefined,
+    },
     isActive: {
       type: Boolean,
       required: true,
       default: true,
+    },
+    deactivatedAt: {
+      type: Date,
+      default: undefined,
+    },
+    createdBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: undefined,
     },
   },
   {

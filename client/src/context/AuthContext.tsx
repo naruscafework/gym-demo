@@ -10,6 +10,7 @@ import {
 } from "react";
 import { ApiClientError, configureApiAuth } from "@/lib/api";
 import {
+  changePasswordRequest,
   fetchCurrentUser,
   loginMember,
   loginStaffOrOwner,
@@ -21,8 +22,10 @@ import {
 import type {
   AuthProfile,
   AuthUser,
+  ChangePasswordPayload,
   LoginPayload,
   MemberRegisterPayload,
+  StaffPermission,
 } from "@/types/auth";
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
@@ -34,8 +37,12 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   error: string | null;
   clearError: () => void;
+  getAccessToken: () => string | null;
+  hasPermission: (permission: StaffPermission) => boolean;
+  hasAnyPermission: (...permissions: readonly StaffPermission[]) => boolean;
   login: (payload: LoginPayload, portal?: "all" | "member") => Promise<AuthUser>;
   registerMember: (payload: MemberRegisterPayload) => Promise<AuthUser>;
+  changePassword: (payload: ChangePasswordPayload) => Promise<void>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -127,6 +134,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
   }, []);
 
+  const getAccessToken = useCallback(() => accessTokenRef.current, []);
+
+  const hasPermission = useCallback(
+    (permission: StaffPermission): boolean => {
+      if (!user) return false;
+      if (user.role === "OWNER") return true;
+      if (user.role !== "STAFF") return false;
+      return Boolean(user.permissions?.includes(permission));
+    },
+    [user],
+  );
+
+  const hasAnyPermission = useCallback(
+    (...permissions: readonly StaffPermission[]): boolean => {
+      if (!user) return false;
+      if (user.role === "OWNER") return true;
+      if (user.role !== "STAFF") return false;
+      return permissions.some((p) => Boolean(user.permissions?.includes(p)));
+    },
+    [user],
+  );
+
   const login = useCallback(
     async (payload: LoginPayload, portal: "all" | "member" = "all"): Promise<AuthUser> => {
       setError(null);
@@ -186,6 +215,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clearSessionState]);
 
+  const changePassword = useCallback(async (payload: ChangePasswordPayload) => {
+    setError(null);
+    const session = await changePasswordRequest(payload);
+    accessTokenRef.current = session.accessToken;
+    setUser(session.user);
+    setStatus("authenticated");
+  }, []);
+
   const refreshUser = useCallback(async () => {
     const current = await fetchCurrentUser();
     setUser(current.user);
@@ -200,8 +237,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: status === "authenticated" && user !== null,
       error,
       clearError,
+      getAccessToken,
+      hasPermission,
+      hasAnyPermission,
       login,
       registerMember,
+      changePassword,
       logout,
       logoutAll,
       refreshUser,
@@ -212,8 +253,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       error,
       clearError,
+      getAccessToken,
+      hasPermission,
+      hasAnyPermission,
       login,
       registerMember,
+      changePassword,
       logout,
       logoutAll,
       refreshUser,
