@@ -50,3 +50,15 @@ export {
 } from "./Notification.js";
 export { GymSettings, type GymSettingsDocument } from "./GymSettings.js";
 export { AuditLog, type AuditLogDocument } from "./AuditLog.js";
+export {
+  KioskDevice,
+  KIOSK_DEVICE_STATUSES,
+  type KioskDeviceDocument,
+} from "./KioskDevice.js";
+export {
+  KioskSyncEvent,
+  KIOSK_EVENT_TYPES,
+  KIOSK_EVENT_OUTCOMES,
+  KIOSK_EVENT_SOURCES,
+  type KioskSyncEventDocument,
+} from "./KioskSyncEvent.js";

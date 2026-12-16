@@ -49,6 +49,9 @@ const ProfilePage = lazy(() =>
 const MemberPortalPage = lazy(() =>
   import("@/pages/MemberPortalPage").then((m) => ({ default: m.MemberPortalPage })),
 );
+const KioskPage = lazy(() =>
+  import("@/pages/KioskPage").then((m) => ({ default: m.KioskPage })),
+);
 
 function RouteLoadingFallback() {
   return (
@@ -85,6 +88,14 @@ export function App() {
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/unauthorized" element={<UnauthorizedPage />} />
+                <Route path="/kiosk" element={<KioskPage />} />
+                <Route path="/kiosk/*" element={<Navigate to="/kiosk" replace />} />
+
+                {/* Explicit alias blocks so direct /owner or /admin visits enforce strict OWNER RBAC */}
+                <Route element={<ProtectedRoute allowedRoles={["OWNER"]} />}>
+                  <Route path="/owner" element={<Navigate to="/" replace />} />
+                  <Route path="/admin" element={<Navigate to="/" replace />} />
+                </Route>
 
                 {/* Dedicated self-portal for MEMBER role logins */}
                 <Route element={<ProtectedRoute allowedRoles={["MEMBER"]} />}>

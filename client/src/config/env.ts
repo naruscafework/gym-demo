@@ -1,17 +1,22 @@
-const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+const rawApiBaseUrl =
+  typeof import.meta.env !== "undefined" ? import.meta.env.VITE_API_BASE_URL?.trim() : undefined;
+const isProdEnv = typeof import.meta.env !== "undefined" ? Boolean(import.meta.env.PROD) : false;
+const isDevEnv = typeof import.meta.env !== "undefined" ? Boolean(import.meta.env.DEV) : true;
+const rawAppName =
+  typeof import.meta.env !== "undefined" ? import.meta.env.VITE_APP_NAME?.trim() : undefined;
 
-if (import.meta.env.PROD && !rawApiBaseUrl) {
+if (isProdEnv && !rawApiBaseUrl) {
   throw new Error(
     "Missing required VITE_API_BASE_URL environment variable for production build.",
   );
 }
 
 export const clientEnv = {
-  appName: import.meta.env.VITE_APP_NAME?.trim() || "Warrior Gym",
+  appName: rawAppName || "Warrior Gym",
   apiBaseUrl: (
-    import.meta.env.DEV
+    isDevEnv
       ? rawApiBaseUrl || "http://localhost:5000"
       : rawApiBaseUrl ?? ""
   ).replace(/\/+$/, ""),
-  isProd: import.meta.env.PROD,
+  isProd: isProdEnv,
 } as const;

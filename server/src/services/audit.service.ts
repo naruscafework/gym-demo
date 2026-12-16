@@ -12,6 +12,12 @@ const REDACTED_KEYS = new Set([
   "token",
   "tokenhash",
   "secret",
+  "pin",
+  "kioskpin",
+  "kioskpinhash",
+  "maintenancepin",
+  "activationcode",
+  "devicetoken",
 ]);
 
 function scrubMetadata(input: Record<string, unknown> | undefined): Record<string, unknown> | undefined {

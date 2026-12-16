@@ -1,0 +1,25 @@
+{
+  "name": "Warrior Gym Attendance Kiosk",
+  "short_name": "Warrior Kiosk",
+  "description": "Offline-first member self-attendance check-in and check-out kiosk for Warrior Gym tablets.",
+  "start_url": "/kiosk",
+  "scope": "/kiosk",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0c0b",
+  "theme_color": "#0d0c0b",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

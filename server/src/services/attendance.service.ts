@@ -64,6 +64,7 @@ export async function getTodayAttendance() {
   const records = await Attendance.find({ dateKey: todayKey })
     .populate("member", "memberId fullName phone membershipStatus")
     .populate("markedBy", "name role")
+    .populate("kioskDevice", "deviceCode name")
     .sort({ checkInAt: -1 })
     .lean();
 
@@ -83,6 +84,7 @@ export async function getTodayAttendance() {
       notes: r.notes,
       member: r.member,
       markedBy: r.markedBy,
+      kioskDevice: r.kioskDevice,
     })),
   };
 }
@@ -310,6 +312,7 @@ export async function listAttendanceHistory(query: Record<string, unknown>) {
     Attendance.find(filter)
       .populate("member", "memberId fullName phone membershipStatus")
       .populate("markedBy", "name role")
+      .populate("kioskDevice", "deviceCode name")
       .sort({ dateKey: -1, checkInAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -328,6 +331,7 @@ export async function listAttendanceHistory(query: Record<string, unknown>) {
       notes: r.notes,
       member: r.member,
       markedBy: r.markedBy,
+      kioskDevice: r.kioskDevice,
     })),
     pagination: buildPaginationMeta(page, limit, total),
   };

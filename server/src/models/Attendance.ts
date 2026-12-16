@@ -1,7 +1,12 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
 
 export const ATTENDANCE_STATUSES = ["PRESENT", "CHECKED_OUT"] as const;
-export const ATTENDANCE_SOURCES = ["MANUAL", "OFFLINE_SYNC"] as const;
+export const ATTENDANCE_SOURCES = [
+  "MANUAL",
+  "OFFLINE_SYNC",
+  "KIOSK_ONLINE",
+  "KIOSK_OFFLINE",
+] as const;
 
 const attendanceSchema = new Schema(
   {
@@ -42,10 +47,25 @@ const attendanceSchema = new Schema(
       maxlength: 100,
       default: undefined,
     },
+    kioskEventId: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: undefined,
+    },
+    kioskDevice: {
+      type: Schema.Types.ObjectId,
+      ref: "KioskDevice",
+      default: undefined,
+    },
+    serverReceivedAt: {
+      type: Date,
+      default: undefined,
+    },
     markedBy: {
       type: Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      default: undefined,
     },
     notes: {
       type: String,

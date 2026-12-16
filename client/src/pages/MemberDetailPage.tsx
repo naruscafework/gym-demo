@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, CreditCard, Edit, Plus, ShieldAlert, UserCheck } from "lucide-react";
+import { ArrowLeft, CreditCard, Edit, KeyRound, Plus, ShieldAlert, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,7 @@ import {
   reactivateMemberApi,
   recordPaymentApi,
   renewMembershipApi,
+  setMemberKioskPinApi,
   suspendMemberApi,
   updateMemberApi,
 } from "@/lib/gymApi";
@@ -51,8 +52,9 @@ function makeIdempotencyKey() {
 
 export function MemberDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { pushToast } = useToast();
+  const isOwner = user?.role === "OWNER";
 
   const [member, setMember] = useState<GymMember | null>(null);
   const [memberships, setMemberships] = useState<GymMembership[]>([]);
@@ -70,6 +72,8 @@ export function MemberDetailPage() {
   const [suspendOpen, setSuspendOpen] = useState(false);
   const [confirmReactivate, setConfirmReactivate] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [kioskPinInput, setKioskPinInput] = useState("");
 
   const [renewTarget, setRenewTarget] = useState<GymMembership | null>(null);
   const [extendTarget, setExtendTarget] = useState<GymMembership | null>(null);
@@ -352,6 +356,23 @@ export function MemberDetailPage() {
     }
   }
 
+  async function handleSaveKioskPin(e: FormEvent) {
+    e.preventDefault();
+    if (!member) return;
+    setBusy(true);
+    try {
+      await setMemberKioskPinApi(member.id, kioskPinInput.trim());
+      pushToast(`Updated offline kiosk PIN for ${member.fullName}.`, "success");
+      setPinModalOpen(false);
+      setKioskPinInput("");
+      await loadDetail();
+    } catch (err: unknown) {
+      pushToast(err instanceof ApiClientError ? err.message : "Failed to set kiosk PIN.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -383,6 +404,7 @@ export function MemberDetailPage() {
                 <p className="font-mono text-xs text-muted-foreground">
                   {member.memberId} • Phone: {member.phone}
                   {member.email ? ` • Email: ${member.email}` : " • No email recorded"}
+                  {" • "}Kiosk PIN: {member.hasKioskPin ? "Configured" : "Not Set"}
                 </p>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
                   {member.age && <span>Age: {member.age}</span>}
@@ -439,6 +461,19 @@ export function MemberDetailPage() {
                     }}
                   >
                     <CreditCard className="h-3.5 w-3.5" /> Record Payment
+                  </Button>
+                )}
+                {isOwner && !member.isArchived && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setKioskPinInput("");
+                      setPinModalOpen(true);
+                    }}
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />{" "}
+                    {member.hasKioskPin ? "Reset Kiosk PIN" : "Set Kiosk PIN"}
                   </Button>
                 )}
                 {canEdit && (
@@ -1053,6 +1088,53 @@ export function MemberDetailPage() {
         confirmLabel="Archive Member"
         busy={busy}
       />
+
+      <Modal
+        open={pinModalOpen}
+        onClose={() => setPinModalOpen(false)}
+        title={member?.hasKioskPin ? "Reset Member Kiosk PIN" : "Set Member Kiosk PIN"}
+        description="Assign an individual 4–6 digit PIN for the offline attendance tablet. Share it privately with the member; only a salted PBKDF2 hash is stored."
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleSaveKioskPin} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="mk-pin">Kiosk PIN (4–6 Numeric Digits) *</Label>
+            <div className="flex gap-2">
+              <Input
+                id="mk-pin"
+                required
+                pattern="\d{4,6}"
+                inputMode="numeric"
+                maxLength={6}
+                value={kioskPinInput}
+                onChange={(e) => setKioskPinInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="e.g. 482910"
+                className="font-mono tracking-widest"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const arr = new Uint32Array(1);
+                  crypto.getRandomValues(arr);
+                  setKioskPinInput(String(100000 + (arr[0] % 900000)));
+                }}
+              >
+                Generate 6-Digit
+              </Button>
+            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button type="button" variant="secondary" onClick={() => setPinModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={busy || kioskPinInput.length < 4}>
+              {busy ? "Saving PIN..." : "Save Kiosk PIN"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

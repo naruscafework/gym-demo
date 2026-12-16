@@ -93,6 +93,15 @@ const gymSettingsSchema = new Schema(
       required: true,
       default: () => [...DEFAULT_STAFF_PERMISSIONS],
     },
+    kioskMaintenancePinHash: {
+      type: String,
+      select: false,
+      default: undefined,
+    },
+    kioskMaintenancePinUpdatedAt: {
+      type: Date,
+      default: undefined,
+    },
     updatedBy: {
       type: Schema.Types.ObjectId,
       ref: "User",

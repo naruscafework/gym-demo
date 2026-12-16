@@ -128,6 +128,36 @@ const memberSchema = new Schema(
       select: false,
       default: undefined,
     },
+    // Individual salted PBKDF2-SHA256 kiosk attendance PIN verifier (never plaintext, excluded from normal queries).
+    kioskPinHash: {
+      type: String,
+      select: false,
+      default: undefined,
+    },
+    kioskPinSalt: {
+      type: String,
+      select: false,
+      default: undefined,
+    },
+    kioskPinIterations: {
+      type: Number,
+      select: false,
+      default: undefined,
+    },
+    kioskPinUpdatedAt: {
+      type: Date,
+      default: undefined,
+    },
+    kioskPinFailedAttempts: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+    },
+    kioskPinLockedUntil: {
+      type: Date,
+      default: undefined,
+    },
   },
   {
     timestamps: true,

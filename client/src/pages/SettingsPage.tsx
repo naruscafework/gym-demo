@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
+import { KioskAdminPanel } from "@/components/attendance/KioskAdminPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,12 +18,21 @@ import {
 } from "@/types/auth";
 import type { PaginationMeta } from "@/types/gym";
 
-type SettingsTab = "gym" | "audit";
+type SettingsTab = "gym" | "kiosk" | "audit";
 
 export function SettingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { pushToast } = useToast();
 
-  const [tab, setTab] = useState<SettingsTab>("gym");
+  const initialTabParam = searchParams.get("tab");
+  const initialTab: SettingsTab =
+    initialTabParam === "kiosk" || initialTabParam === "audit" ? initialTabParam : "gym";
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
+
+  const selectTab = (next: SettingsTab) => {
+    setTab(next);
+    setSearchParams(next === "gym" ? {} : { tab: next }, { replace: true });
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -155,10 +166,10 @@ export function SettingsPage() {
         </h1>
       </div>
 
-      <div className="flex gap-2 border-b border-border pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
         <button
           type="button"
-          onClick={() => setTab("gym")}
+          onClick={() => selectTab("gym")}
           className={`min-h-10 cursor-pointer rounded-md px-4 text-sm font-medium ${
             tab === "gym"
               ? "bg-secondary text-foreground"
@@ -169,7 +180,18 @@ export function SettingsPage() {
         </button>
         <button
           type="button"
-          onClick={() => setTab("audit")}
+          onClick={() => selectTab("kiosk")}
+          className={`min-h-10 cursor-pointer rounded-md px-4 text-sm font-medium ${
+            tab === "kiosk"
+              ? "bg-secondary text-foreground"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Kiosk Tablets & PINs
+        </button>
+        <button
+          type="button"
+          onClick={() => selectTab("audit")}
           className={`min-h-10 cursor-pointer rounded-md px-4 text-sm font-medium ${
             tab === "audit"
               ? "bg-secondary text-foreground"
@@ -180,9 +202,11 @@ export function SettingsPage() {
         </button>
       </div>
 
-      {error && <ErrorBanner message={error} onRetry={loadSettings} />}
+      {error && tab !== "kiosk" && <ErrorBanner message={error} onRetry={loadSettings} />}
 
-      {loading ? (
+      {tab === "kiosk" ? (
+        <KioskAdminPanel />
+      ) : loading ? (
         <SkeletonRows rows={6} />
       ) : tab === "gym" ? (
         <Card>

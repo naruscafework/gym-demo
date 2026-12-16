@@ -4,6 +4,7 @@ import { authRouter } from "./auth.routes.js";
 import { dashboardRouter } from "./dashboard.routes.js";
 import { expensesRouter } from "./expenses.routes.js";
 import { healthRouter } from "./health.routes.js";
+import { kioskRouter } from "./kiosk.routes.js";
 import { memberPortalRouter } from "./memberPortal.routes.js";
 import { membersRouter } from "./members.routes.js";
 import { membershipsRouter } from "./memberships.routes.js";
@@ -31,5 +32,6 @@ apiRouter.use("/notifications", notificationsRouter);
 apiRouter.use("/settings", settingsRouter);
 apiRouter.use("/audit-logs", auditLogsRouter);
 apiRouter.use("/member-portal", memberPortalRouter);
+apiRouter.use("/kiosk", kioskRouter);
 
 export { apiRouter };

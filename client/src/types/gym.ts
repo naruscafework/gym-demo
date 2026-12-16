@@ -48,6 +48,8 @@ export interface GymMember {
   joinedAt: string;
   membershipStatus: MemberStatus;
   isArchived: boolean;
+  hasKioskPin?: boolean;
+  kioskPinUpdatedAt?: string;
   archivedAt?: string;
   suspendedReason?: string;
   suspendedAt?: string;
@@ -118,7 +120,7 @@ export interface AttendanceRecord {
   checkInAt: string;
   checkOutAt?: string;
   status: "PRESENT" | "CHECKED_OUT";
-  source: "MANUAL" | "OFFLINE_SYNC";
+  source: "MANUAL" | "OFFLINE_SYNC" | "KIOSK_ONLINE" | "KIOSK_OFFLINE";
   notes?: string;
   member: {
     _id?: string;
@@ -128,6 +130,44 @@ export interface AttendanceRecord {
     membershipStatus: MemberStatus;
   };
   markedBy?: { name: string; role: UserRole };
+  kioskDevice?: { deviceCode: string; name: string };
+}
+
+export interface KioskDeviceRecord {
+  id: string;
+  deviceCode: string;
+  name: string;
+  location?: string;
+  status: "PENDING_ACTIVATION" | "ACTIVE" | "REVOKED";
+  activatedAt?: string;
+  revokedAt?: string;
+  lastSeenAt?: string;
+  lastSyncAt?: string;
+  directoryRefreshedAt?: string;
+  userAgent?: string;
+  registeredBy?: { name: string };
+  revokedBy?: { name: string };
+  createdAt: string;
+}
+
+export interface KioskSyncEventRecord {
+  id: string;
+  eventId: string;
+  device?: { deviceCode: string; name: string; location?: string };
+  deviceCode: string;
+  member?: { _id?: string; memberId: string; fullName: string; phone: string; membershipStatus: MemberStatus };
+  memberCode?: string;
+  eventType: "CHECK_IN" | "CHECK_OUT";
+  dateKey: string;
+  deviceTimestamp: string;
+  serverReceivedAt: string;
+  source: "KIOSK_ONLINE" | "KIOSK_OFFLINE";
+  outcome: "SYNCED" | "CONFLICT" | "REJECTED";
+  conflictReason?: string;
+  resolved: boolean;
+  resolvedAt?: string;
+  resolvedBy?: { name: string };
+  resolutionNote?: string;
 }
 
 export interface AttendanceSearchMember {

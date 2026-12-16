@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CloudOff, LogIn, LogOut, RefreshCw, Search, Wifi } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { CloudOff, Edit, LogIn, LogOut, RefreshCw, Search, Wifi } from "lucide-react";
+import { KioskAdminPanel } from "@/components/attendance/KioskAdminPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/context/AuthContext";
 import {
   EmptyState,
   ErrorBanner,
@@ -18,6 +23,7 @@ import { formatTimeIST, todayDateKeyIST } from "@/lib/format";
 import {
   checkInMemberApi,
   checkOutMemberApi,
+  correctAttendanceRecordApi,
   fetchAttendanceHistoryApi,
   fetchTodayAttendanceApi,
   searchAttendanceMembersApi,
@@ -35,13 +41,20 @@ import type {
   PaginationMeta,
 } from "@/types/gym";
 
-type AttendanceTab = "today" | "history";
+type AttendanceTab = "today" | "history" | "kiosk";
 
 export function AttendancePage() {
+  const { user } = useAuth();
+  const isOwner = user?.role === "OWNER";
   const { pushToast } = useToast();
   const searchRef = useRef<HTMLInputElement>(null);
 
   const [tab, setTab] = useState<AttendanceTab>("today");
+  const [correctTarget, setCorrectTarget] = useState<AttendanceRecord | null>(null);
+  const [correctStatus, setCorrectStatus] = useState<"PRESENT" | "CHECKED_OUT">("CHECKED_OUT");
+  const [correctReason, setCorrectReason] = useState("");
+  const [correctNotes, setCorrectNotes] = useState("");
+  const [correctBusy, setCorrectBusy] = useState(false);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== "undefined" ? navigator.onLine : true,
   );
@@ -127,6 +140,27 @@ export function AttendancePage() {
       setLoadingHistory(false);
     }
   }, [histFrom, histTo, debouncedHistSearch, histPage, pushToast]);
+
+  async function handleCorrectAttendance(e: FormEvent) {
+    e.preventDefault();
+    if (!correctTarget) return;
+    setCorrectBusy(true);
+    try {
+      await correctAttendanceRecordApi(correctTarget.id, {
+        status: correctStatus,
+        reason: correctReason.trim(),
+        ...(correctNotes.trim() ? { notes: correctNotes.trim() } : {}),
+      });
+      pushToast("Attendance corrected with audit trail.", "success");
+      setCorrectTarget(null);
+      await loadToday();
+      if (tab === "history") await loadHistory();
+    } catch (err: unknown) {
+      pushToast(err instanceof ApiClientError ? err.message : "Correction failed.", "error");
+    } finally {
+      setCorrectBusy(false);
+    }
+  }
 
   useEffect(() => {
     void loadToday();
@@ -459,11 +493,26 @@ export function AttendancePage() {
         >
           Attendance History & Date Reports
         </button>
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => setTab("kiosk")}
+            className={`min-h-10 cursor-pointer rounded-md px-4 text-sm font-medium ${
+              tab === "kiosk"
+                ? "bg-secondary text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Kiosk Tablets & PINs
+          </button>
+        )}
       </div>
 
-      {error && <ErrorBanner message={error} onRetry={loadToday} />}
+      {error && tab !== "kiosk" && <ErrorBanner message={error} onRetry={loadToday} />}
 
-      {tab === "today" ? (
+      {tab === "kiosk" && isOwner ? (
+        <KioskAdminPanel />
+      ) : tab === "today" ? (
         loadingToday ? (
           <SkeletonRows rows={5} />
         ) : todayItems.length === 0 ? (
@@ -506,18 +555,34 @@ export function AttendancePage() {
                       <StatusBadge status={rec.status} />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {rec.status === "PRESENT" && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={actionBusyId === rec.id}
-                          onClick={() =>
-                            handleCheckOut({ attendanceId: rec.id }, rec.member.fullName)
-                          }
-                        >
-                          <LogOut className="h-3.5 w-3.5" /> Check Out
-                        </Button>
-                      )}
+                      <div className="flex justify-end gap-1.5">
+                        {rec.status === "PRESENT" && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={actionBusyId === rec.id}
+                            onClick={() =>
+                              handleCheckOut({ attendanceId: rec.id }, rec.member.fullName)
+                            }
+                          >
+                            <LogOut className="h-3.5 w-3.5" /> Check Out
+                          </Button>
+                        )}
+                        {isOwner && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setCorrectStatus(rec.status);
+                              setCorrectReason("");
+                              setCorrectNotes(rec.notes ?? "");
+                              setCorrectTarget(rec);
+                            }}
+                          >
+                            <Edit className="h-3.5 w-3.5" /> Correct
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -596,7 +661,9 @@ export function AttendancePage() {
                         {rec.source}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {rec.markedBy?.name ?? "Staff"}
+                        {rec.kioskDevice
+                          ? `Kiosk: ${rec.kioskDevice.name} (${rec.kioskDevice.deviceCode})`
+                          : (rec.markedBy?.name ?? "Staff")}
                       </td>
                     </tr>
                   ))}
@@ -608,6 +675,55 @@ export function AttendancePage() {
           <PaginationBar pagination={historyPagination} onPageChange={setHistPage} />
         </div>
       )}
+
+      <Modal
+        open={correctTarget !== null}
+        onClose={() => setCorrectTarget(null)}
+        title="Correct Attendance Record (Owner)"
+        description="Modifies the attendance status with an immutable audit entry."
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleCorrectAttendance} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="cor-att-st">Attendance Status *</Label>
+            <Select
+              id="cor-att-st"
+              value={correctStatus}
+              onChange={(e) => setCorrectStatus(e.target.value as "PRESENT" | "CHECKED_OUT")}
+            >
+              <option value="PRESENT">Present (Checked In)</option>
+              <option value="CHECKED_OUT">Checked Out</option>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cor-att-notes">Notes (Optional)</Label>
+            <Input
+              id="cor-att-notes"
+              value={correctNotes}
+              onChange={(e) => setCorrectNotes(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cor-att-reason">Audit Reason *</Label>
+            <Textarea
+              id="cor-att-reason"
+              required
+              minLength={3}
+              value={correctReason}
+              onChange={(e) => setCorrectReason(e.target.value)}
+              placeholder="e.g. Member forgot to check out before leaving tablet."
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setCorrectTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={correctBusy}>
+              {correctBusy ? "Saving..." : "Apply Correction"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

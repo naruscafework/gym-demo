@@ -12,6 +12,8 @@ import type {
   GymMember,
   GymMembership,
   GymSettingsData,
+  KioskDeviceRecord,
+  KioskSyncEventRecord,
   MemberStatus,
   MembershipPlan,
   NotificationItem,
@@ -691,4 +693,111 @@ export async function fetchMemberPortalOverviewApi() {
     }>
   >("/api/member-portal/overview");
   return res.data;
+}
+
+// ---------------------------------------------------------------------------
+// Owner Kiosk Management & Attendance Corrections
+// ---------------------------------------------------------------------------
+export async function fetchKioskDevicesApi() {
+  const res = await apiRequest<
+    ApiSuccessEnvelope<{
+      hasMaintenancePin: boolean;
+      maintenancePinUpdatedAt: string | null;
+      items: KioskDeviceRecord[];
+    }>
+  >("/api/kiosk/admin/devices");
+  return res.data;
+}
+
+export async function registerKioskDeviceApi(payload: { name: string; location?: string }) {
+  const res = await apiRequest<
+    ApiSuccessEnvelope<{ device: KioskDeviceRecord; activationCode: string }>
+  >("/api/kiosk/admin/devices", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return res.data;
+}
+
+export async function regenerateKioskActivationApi(id: string) {
+  const res = await apiRequest<
+    ApiSuccessEnvelope<{ device: KioskDeviceRecord; activationCode: string }>
+  >(`/api/kiosk/admin/devices/${id}/regenerate-code`, {
+    method: "POST",
+  });
+  return res.data;
+}
+
+export async function revokeKioskDeviceApi(id: string) {
+  const res = await apiRequest<ApiSuccessEnvelope<{ device: KioskDeviceRecord }>>(
+    `/api/kiosk/admin/devices/${id}/revoke`,
+    { method: "POST" },
+  );
+  return res.data.device;
+}
+
+export async function fetchKioskSyncEventsApi(params: {
+  outcome?: string;
+  unresolvedOnly?: boolean;
+  page?: number;
+  limit?: number;
+}) {
+  const res = await apiRequest<
+    ApiSuccessEnvelope<{
+      unresolvedConflicts: number;
+      items: KioskSyncEventRecord[];
+      pagination: PaginationMeta;
+    }>
+  >(`/api/kiosk/admin/sync-events${qs(params)}`);
+  return res.data;
+}
+
+export async function resolveKioskSyncConflictApi(id: string, note: string) {
+  return apiRequest<ApiSuccessEnvelope<unknown>>(`/api/kiosk/admin/sync-events/${id}/resolve`, {
+    method: "POST",
+    body: JSON.stringify({ note }),
+  });
+}
+
+export async function setMemberKioskPinApi(memberId: string, pin: string) {
+  const res = await apiRequest<
+    ApiSuccessEnvelope<{
+      memberId: string;
+      memberCode: string;
+      hasKioskPin: boolean;
+      kioskPinUpdatedAt: string;
+    }>
+  >(`/api/kiosk/admin/members/${memberId}/pin`, {
+    method: "POST",
+    body: JSON.stringify({ pin }),
+  });
+  return res.data;
+}
+
+export async function setKioskMaintenancePinApi(pin: string) {
+  return apiRequest<
+    ApiSuccessEnvelope<{ hasMaintenancePin: boolean; maintenancePinUpdatedAt: string }>
+  >("/api/kiosk/admin/maintenance-pin", {
+    method: "POST",
+    body: JSON.stringify({ pin }),
+  });
+}
+
+export async function correctAttendanceRecordApi(
+  attendanceId: string,
+  payload: {
+    status?: "PRESENT" | "CHECKED_OUT";
+    checkInAt?: string;
+    checkOutAt?: string | null;
+    reason: string;
+    notes?: string;
+  },
+) {
+  return apiRequest<ApiSuccessEnvelope<{ attendance: AttendanceRecord }>>(
+    `/api/attendance/${attendanceId}/correct`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
 }

@@ -36,6 +36,8 @@ export function formatMemberPayload(member: MemberDocument, includeNotes = true)
     joinedAt: member.joinedAt,
     membershipStatus: member.membershipStatus,
     isArchived: member.isArchived,
+    hasKioskPin: Boolean(member.kioskPinUpdatedAt),
+    ...(member.kioskPinUpdatedAt ? { kioskPinUpdatedAt: member.kioskPinUpdatedAt } : {}),
     ...(member.archivedAt ? { archivedAt: member.archivedAt } : {}),
     ...(member.suspendedReason ? { suspendedReason: member.suspendedReason } : {}),
     ...(member.suspendedAt ? { suspendedAt: member.suspendedAt } : {}),

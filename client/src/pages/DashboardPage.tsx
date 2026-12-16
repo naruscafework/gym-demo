@@ -190,6 +190,13 @@ export function DashboardPage() {
               </Button>
             </Link>
           )}
+          {user?.role === "OWNER" && (
+            <Link to="/settings?tab=kiosk">
+              <Button variant="secondary" size="sm">
+                Kiosk Tablets
+              </Button>
+            </Link>
+          )}
           {summary &&
             summary.cards.unreadNotifications !== null &&
             summary.cards.unreadNotifications > 0 && (

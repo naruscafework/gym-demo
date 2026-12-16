@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { Router } from "express";
 import {
   authenticate,
+  authorize,
   requireAnyPermission,
   requirePermission,
 } from "../middleware/auth.js";
@@ -16,11 +17,13 @@ import {
   searchMembersForAttendance,
   syncOfflineAttendanceQueue,
 } from "../services/attendance.service.js";
+import { correctAttendanceRecord } from "../services/kiosk.service.js";
 import {
   checkInSchema,
   checkOutSchema,
   offlineAttendanceSyncSchema,
 } from "../validators/gym.validators.js";
+import { correctAttendanceSchema } from "../validators/kiosk.validators.js";
 
 const attendanceRouter = Router();
 
@@ -122,6 +125,25 @@ attendanceRouter.post(
       status: "ok",
       message: `Synchronized ${result.syncedCount} queued check-in(s).`,
       data: result,
+    });
+  },
+);
+
+attendanceRouter.patch(
+  "/:id/correct",
+  authorize("OWNER"),
+  validateRequest({ body: correctAttendanceSchema }),
+  async (req: Request, res: Response) => {
+    const attendance = await correctAttendanceRecord(
+      String(req.params.id),
+      req.body,
+      req.auth!.userId,
+      req.ip,
+    );
+    res.status(200).json({
+      status: "ok",
+      message: "Attendance record corrected with audit log.",
+      data: { attendance },
     });
   },
 );
